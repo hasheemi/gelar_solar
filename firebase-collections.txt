@@ -1,0 +1,88 @@
+# Struktur Database & Koleksi Firestore untuk Aplikasi GELAR
+
+Aplikasi GELAR menggunakan Firestore sebagai database utama. Berikut adalah daftar koleksi (collections) beserta struktur dokumen yang harus ada agar aplikasi dapat berjalan sepenuhnya.
+
+---
+
+## 1. Koleksi: `users`
+Koleksi ini menyimpan data dasar dari setiap pengguna yang terdaftar (baik role Koordinator maupun Warga). ID dokumen menggunakan `uid` dari Firebase Authentication.
+
+- **ID Dokumen:** `{uid}`
+- **Field:**
+  - `email` (string): Email pengguna
+  - `nama` (string): Nama lengkap pengguna
+  - `role` (string): "koordinator" atau "warga"
+  - `paguyubanId` (string | null): ID Paguyuban tempat pengguna bernaung (null jika belum punya)
+  - `createdAt` (timestamp): Tanggal pendaftaran
+
+---
+
+## 2. Koleksi: `paguyubans`
+Koleksi ini dibuat ketika seorang Koordinator membuat paguyuban baru.
+
+- **ID Dokumen:** Di-generate otomatis (atau manual oleh logika aplikasi)
+- **Field:**
+  - `nama` (string): Nama paguyuban (misal: "RT 05 Keputih")
+  - `koordinatorId` (string): `uid` dari Koordinator pembuatnya
+  - `wilayah` (string): Lokasi/wilayah paguyuban
+  - `kodeUndangan` (string): Kode unik untuk mengundang warga
+  - `targetAnggota` (number): Target anggota yang ingin dicapai
+  - `tahap` (string, opsional): Status saat ini ("pengumpulan_data", "negosiasi", "instalasi")
+  - `createdAt` (timestamp)
+
+---
+
+## 3. Koleksi: `wargaData`
+Koleksi ini menyimpan data lebih lengkap tentang profil rumah, lokasi, dan daftar perangkat elektronik untuk tiap Warga.
+
+- **ID Dokumen:** `{uid}` warga
+- **Field:**
+  - `paguyubanId` (string): Relasi ke ID paguyuban
+  - `dayaTerpasang` (number): Daya listrik terpasang dari PLN (misal: 1300)
+  - `tipeBangunan` (string): "rumah_tapak", "ruko", "apartemen", dll.
+  - `luasAtap` (number | null): Estimasi luasan atap untuk panel
+  - `lokasi` (map | null):
+    - `lat` (number): Latitude
+    - `lng` (number): Longitude
+  - `perangkat` (array of maps): Daftar perangkat elektronik
+    - `id` (string): ID unik perangkat
+    - `nama` (string): Nama perangkat
+    - `dayaWatt` (number): Daya per unit
+    - `jamPerHari` (number): Durasi pemakaian
+    - `jumlahUnit` (number): Jumlah
+    - `kategori` (string): "pendingin", "pencahayaan", dsb.
+  - `updatedAt` (timestamp)
+
+---
+
+## 4. Koleksi: `vendors` (Opsional/Statis)
+Jika menggunakan data vendor dinamis, koleksi ini perlu dibuat.
+
+- **ID Dokumen:** Di-generate otomatis
+- **Field:**
+  - `nama` (string): Nama PT/Vendor
+  - `hargaKwp` (number): Harga penawaran per kWp
+  - `rating` (number): Skor 1-5
+  - `kontak` (string): No HP atau email
+  - `areaLayanan` (array of strings): Wilayah yang dicover
+
+---
+
+## 5. Koleksi (Sub-koleksi): `notifications`
+Sistem notifikasi menggunakan sub-koleksi untuk setiap pengguna.
+
+- **Path:** `notifications/{uid}/messages`
+- **ID Dokumen:** Di-generate otomatis (atau `notifId`)
+- **Field:**
+  - `type` (string): "announcement", "reminder", dll.
+  - `title` (string): Judul notif
+  - `body` (string): Isi pesan
+  - `read` (boolean): true/false
+  - `createdAt` (timestamp)
+
+---
+
+## Catatan Persiapan:
+1. Pastikan Anda mengatur **Firebase Security Rules** agar pengguna hanya bisa membaca/menulis data sesuai dengan hak akses (role) dan UID mereka.
+2. Saat aplikasi baru berjalan (fresh state), Anda tidak perlu membuat dokumen kosong secara manual di Firebase Console. Kode React/Next.js aplikasi GELAR (`setDoc` dengan `merge: true`) akan otomatis membuat dokumen tersebut ketika user mendaftar, membuat paguyuban, atau menyimpan profil/perangkat. 
+3. Anda hanya perlu memastikan Firebase Auth dan Firestore database diaktifkan di project Firebase Anda.
